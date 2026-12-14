@@ -1,0 +1,10 @@
+crewai
+pandas
+numpy
+openpyxl
+streamlit
+plotly
+python-dotenv
+sqlalchemy
+pymysql
+sqlalchemy
