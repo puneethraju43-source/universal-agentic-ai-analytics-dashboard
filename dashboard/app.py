@@ -15,7 +15,9 @@ import streamlit as st
 from src.sales_intelligence.data_pipeline.universal_processor import (
     process_dataset,
 )
-
+from src.sales_intelligence.data_pipeline.dataset_intelligence import (
+    inspect_dataset,
+)
 from src.sales_intelligence.orchestration.crew import (
     run_universal_analysis,
 )
@@ -333,11 +335,23 @@ with st.sidebar:
 
     st.divider()
 
-    uploaded_file = st.file_uploader(
-        "Upload your dataset",
-        type=["xlsx", "xls", "csv"],
-        help="Supported formats: Excel (.xlsx, .xls) and CSV (.csv).",
+uploaded_files = st.file_uploader(
+    "Upload your datasets",
+    type=["xlsx", "xls", "csv"],
+    accept_multiple_files=True,
+    help="Upload multiple Excel or CSV files.",
+)
+
+if uploaded_files:
+    selected_index = st.selectbox(
+        "Select dataset to analyse",
+        options=range(len(uploaded_files)),
+        format_func=lambda i: uploaded_files[i].name,
+        key="selected_dataset",
     )
+    uploaded_file = uploaded_files[selected_index]
+else:
+    uploaded_file = None
 
     st.divider()
 
@@ -482,7 +496,11 @@ if df is None or df.empty:
     )
 
     st.stop()
+# ============================================================
+# UNIVERSAL DATASET INTELLIGENCE
+# ============================================================
 
+dataset_intelligence = inspect_dataset(df)
 
 # ============================================================
 # 5. IDENTIFY DATA TYPES
@@ -542,7 +560,33 @@ with st.sidebar:
     st.caption(
         "Filters update the dashboard charts and AI analysis."
     )
+    # UNIVERSAL DATASET INTELLIGENCE
 
+    st.markdown("### 🧠 Dataset Intelligence")
+
+    intelligence_col1, intelligence_col2 = st.columns(2)
+
+    with intelligence_col1:
+        st.metric(
+            "Detected Dataset Domain",
+            dataset_intelligence["dataset_domain"]
+        )
+
+    with intelligence_col2:
+        st.metric(
+            "Matched Domain Keywords",
+            dataset_intelligence["classification_strength"]
+        )
+
+    st.markdown("#### Detected Business Column Roles")
+
+    detected_roles = dataset_intelligence["detected_business_roles"]
+
+    if detected_roles:
+        for role, columns in detected_roles.items():
+            st.write(f"**{role}:** {', '.join(columns)}")
+    else:
+        st.info("No standard business column roles detected.")
 
 filtered_df = df.copy()
 
