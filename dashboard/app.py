@@ -413,7 +413,40 @@ if uploaded_file is None:
 # 4. FILE PROCESSING
 # ============================================================
 
+# --------------------------------------------------------
+# Secure uploaded-file validation
+# --------------------------------------------------------
+
+MAX_UPLOAD_SIZE_MB = 50
+
 file_bytes = uploaded_file.getvalue()
+
+file_size_mb = len(file_bytes) / (1024 * 1024)
+
+if file_size_mb > MAX_UPLOAD_SIZE_MB:
+
+    st.error(
+        f"File too large! Maximum allowed size is "
+        f"{MAX_UPLOAD_SIZE_MB} MB."
+    )
+
+    st.stop()
+
+
+allowed_extensions = {"csv", "xlsx", "xls"}
+
+file_extension = (
+    uploaded_file.name.rsplit(".", 1)[-1].lower()
+    if "." in uploaded_file.name
+    else ""
+)
+
+if file_extension not in allowed_extensions:
+
+    st.error("Unsupported file format.")
+
+    st.stop()
+
 
 upload_key = hashlib.sha256(file_bytes).hexdigest()
 
