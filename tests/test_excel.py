@@ -1,33 +1,44 @@
-
 import pandas as pd
-from pathlib import Path
+import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
+from src.sales_intelligence.data_pipeline.universal_processor import (
+    process_dataset,
+)
 
-excel_file = ROOT / "data" / "raw" / "Swiggy Raw Data.xlsx"
 
-df = pd.read_excel(excel_file)
+@pytest.mark.parametrize("extension", [".csv", ".xlsx"])
+def test_process_dataset_supports_files(tmp_path, extension):
 
-print("\n========== FIRST 5 ROWS ==========\n")
-print(df.head())
+    data = pd.DataFrame({
+        "Order Date": [
+            "2026-01-01",
+            "2026-01-02",
+            "2026-01-01",
+        ],
+        "Region": ["South", "North", "South"],
+        "Revenue": [1500, 2500, 1500],
+    })
 
-print("\n========== DATASET INFORMATION ==========\n")
-print(df.info())
+    file_path = tmp_path / f"sample{extension}"
 
-print("\n========== COLUMN NAMES ==========\n")
-print(df.columns.tolist())
+    if extension == ".csv":
+        data.to_csv(file_path, index=False)
+    else:
+        data.to_excel(file_path, index=False)
 
-print("\n========== MISSING VALUES ==========\n")
-print(df.isnull().sum())
+    df, summary, duplicates = process_dataset(file_path)
 
-print("\n========== DUPLICATES ==========\n")
-print(df.duplicated().sum())
+    assert len(df) == 2
+    assert len(duplicates) == 1
+    assert "order_date" in summary["datetime_columns"]
+    assert pd.api.types.is_datetime64_any_dtype(df["order_date"])
+    assert "revenue" in summary["numeric_columns"]
 
-print("\n========== DATA TYPES ==========\n")
-print(df.dtypes)
 
-print("\n========== SAMPLE RECORDS ==========\n")
-print(df.head(10))
+def test_rejects_unsupported_file_type(tmp_path):
 
-print("\n========== DUPLICATE RECORDS ==========\n")
-print(df[df.duplicated(keep=False)].head(10))
+    file_path = tmp_path / "sample.txt"
+    file_path.write_text("sample data")
+
+    with pytest.raises(ValueError):
+        process_dataset(file_path)

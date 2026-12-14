@@ -26,9 +26,9 @@ def detect_date_column(series, column_name):
 
     # Common date-related column names
     date_name_pattern = (
-        r"(^|_)(date|datetime|time|timestamp|dob|birth|"
-        r"created|updated|joined|hire|dt)(_|$)"
-    )
+    r"(?:^|_)(?:date|datetime|time|timestamp|dob|birth|"
+    r"created|updated|joined|hire|dt)(?:_|$)"
+)
 
     name_hint = bool(
         pd.Series([column_name]).str.contains(
@@ -40,10 +40,10 @@ def detect_date_column(series, column_name):
 
     # Recognise common date formats
     date_pattern = (
-        r"(\d{1,4}[-/\.]\d{1,2}[-/\.]\d{1,4})|"
-        r"(\d{1,2}\s+[A-Za-z]{3,9}\s+\d{2,4})|"
-        r"([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{2,4})"
-    )
+    r"(?:\d{1,4}[-/\.]\d{1,2}[-/\.]\d{1,4})|"
+    r"(?:\d{1,2}\s+[A-Za-z]{3,9}\s+\d{2,4})|"
+    r"(?:[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{2,4})"
+)
 
     pattern_matches = values.str.contains(
         date_pattern,
@@ -201,8 +201,13 @@ def process_dataset(file):
     # Detect categorical columns
     # --------------------------------------------------------
 
+    categorical_dtypes = ["object", "category", "bool"]
+
+    if int(pd.__version__.split(".")[0]) >= 3:
+        categorical_dtypes.append("str")
+
     categorical_columns = df.select_dtypes(
-        include=["object", "category", "bool"]
+        include=categorical_dtypes
     ).columns.tolist()
 
     # --------------------------------------------------------
@@ -220,17 +225,21 @@ def process_dataset(file):
     # --------------------------------------------------------
     # Automatically detect dates stored as text
     # --------------------------------------------------------
-
     for column in categorical_columns.copy():
 
-        if detect_date_column(
-            df[column],
-            column
-        ):
+        if detect_date_column(df[column], column):
 
-            datetime_columns.append(column)
+            parsed_dates = pd.to_datetime(
+                df[column],
+                errors="coerce",
+                format="mixed"
+            )
 
-            categorical_columns.remove(column)
+            if parsed_dates.notna().sum() >= 2:
+
+                df[column] = parsed_dates
+                datetime_columns.append(column)
+                categorical_columns.remove(column)
 
     # --------------------------------------------------------
     # Missing-value analysis
